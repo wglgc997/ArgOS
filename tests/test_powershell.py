@@ -14,25 +14,23 @@ from argos.core.powershell import (
 
 
 def test_detect_executable_prefers_pwsh() -> None:
-    with patch("argos.core.powershell.shutil.which") as which:
-        which.side_effect = lambda name: (
-            "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
-            if name == "pwsh"
-            else None
-        )
+    executable = r"C:\Program Files\PowerShell\7\pwsh.exe"
+    with patch("argos.core.powershell.shutil.which", return_value=executable) as which:
+        assert PowerShellRunner._detect_executable() == executable
 
-        assert PowerShellRunner._detect_executable() == "pwsh"
+    which.assert_called_once_with("pwsh")
 
 
 def test_detect_executable_falls_back_to_windows_powershell() -> None:
+    executable = (
+        r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+    )
     with patch("argos.core.powershell.shutil.which") as which:
-        which.side_effect = lambda name: (
-            "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
-            if name == "powershell"
-            else None
-        )
+        which.side_effect = [None, executable]
 
-        assert PowerShellRunner._detect_executable() == "powershell"
+        assert PowerShellRunner._detect_executable() == executable
+
+    which.assert_called_with("powershell.exe")
 
 
 def test_detect_executable_raises_when_powershell_is_missing() -> None:
@@ -65,10 +63,11 @@ def test_run_builds_noninteractive_command() -> None:
             "-ExecutionPolicy",
             "Bypass",
             "-Command",
+            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new();\n"
             "Write-Output value",
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=60,
     )
 

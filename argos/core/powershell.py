@@ -80,10 +80,10 @@ class PowerShellRunner:
                 2. powershell.exe (Windows PowerShell)
         """
 
-        if shutil.which("pwsh"):
-            return "pwsh"
-        if shutil.which("powershell"):
-            return "powershell"
+        for name in ("pwsh", "powershell.exe"):
+            executable = shutil.which(name)
+            if executable:
+                return executable
         raise PowerShellNotFoundError("PowerShell executable was not found.")
 
     def run(
@@ -115,10 +115,11 @@ class PowerShellRunner:
                 "-ExecutionPolicy",
                 "Bypass",
                 "-Command",
-                command,
+                f"[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new();\n"
+                f"{command}",
             ],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=self.timeout,
         )
 
